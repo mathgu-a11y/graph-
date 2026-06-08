@@ -1,0 +1,492 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  #app { padding: 12px; max-width: 700px; margin: 0 auto; font-family: var(--font-sans); }
+  .top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; flex-wrap: wrap; }
+  .prob-label { font-size: 13px; color: var(--color-text-secondary); }
+  .score-bar { display: flex; gap: 10px; align-items: center; }
+  .score-pill { font-size: 13px; font-weight: 500; padding: 3px 10px; border-radius: 20px; background: var(--color-background-secondary); border: 0.5px solid var(--color-border-tertiary); color: var(--color-text-primary); }
+  .timer-pill { font-size: 13px; font-weight: 500; padding: 3px 10px; border-radius: 20px; background: var(--color-background-secondary); border: 0.5px solid var(--color-border-tertiary); color: var(--color-text-primary); min-width: 64px; text-align: center; }
+  .timer-pill.urgent { background: #FCEBEB; color: #A32D2D; border-color: #F09595; }
+  .problem-box { background: var(--color-background-secondary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 10px 14px; margin-bottom: 10px; font-size: 14px; line-height: 1.6; color: var(--color-text-primary); }
+  .problem-box strong { font-weight: 500; color: #185FA5; }
+  canvas { display: block; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-tertiary); touch-action: none; cursor: crosshair; background: white; }
+  .btn-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  button { font-family: var(--font-sans); font-size: 13px; padding: 7px 16px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); color: var(--color-text-primary); cursor: pointer; transition: background 0.15s; }
+  button:hover { background: var(--color-background-secondary); }
+  button:active { transform: scale(0.97); }
+  button.primary { background: #185FA5; color: white; border-color: #185FA5; }
+  button.primary:hover { background: #0C447C; }
+  button.danger { border-color: #E24B4A; color: #A32D2D; }
+  button.danger:hover { background: #FCEBEB; }
+  button.hint-btn { border-color: #EF9F27; color: #854F0B; }
+  button.hint-btn:hover { background: #FAEEDA; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  .feedback-box { margin-top: 10px; border-radius: var(--border-radius-md); padding: 10px 14px; font-size: 13px; line-height: 1.7; }
+  .feedback-box.correct { background: #EAF3DE; border: 0.5px solid #97C459; color: #27500A; }
+  .feedback-box.wrong { background: #FCEBEB; border: 0.5px solid #F09595; color: #791F1F; }
+  .seg-scores { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .seg-pill { font-size: 12px; padding: 2px 8px; border-radius: 10px; font-weight: 500; }
+  .seg-ok { background: #C0DD97; color: #27500A; }
+  .seg-no { background: #F7C1C1; color: #791F1F; }
+  .result-screen { text-align: center; padding: 24px 12px; }
+  .result-screen h2 { font-size: 22px; font-weight: 500; margin-bottom: 8px; color: var(--color-text-primary); }
+  .big-score { font-size: 48px; font-weight: 500; color: #185FA5; margin: 12px 0; }
+  .result-table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+  .result-table th { background: var(--color-background-secondary); padding: 6px 10px; text-align: left; font-weight: 500; border-bottom: 0.5px solid var(--color-border-tertiary); }
+  .result-table td { padding: 6px 10px; border-bottom: 0.5px solid var(--color-border-tertiary); color: var(--color-text-primary); }
+  .teacher-panel { background: var(--color-background-secondary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 12px 14px; margin-bottom: 10px; }
+  .teacher-panel h3 { font-size: 13px; font-weight: 500; margin-bottom: 8px; color: var(--color-text-secondary); }
+  .param-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .param-row label { font-size: 12px; color: var(--color-text-secondary); }
+  .param-row select { font-size: 12px; padding: 3px 6px; border-radius: 6px; border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); color: var(--color-text-primary); }
+  .mode-toggle { font-size: 12px; color: var(--color-text-secondary); cursor: pointer; text-decoration: underline; margin-bottom: 6px; display: inline-block; }
+</style>
+
+<div id="app">
+  <h2 class="sr-only">시간-거리 그래프 그리기 형성평가</h2>
+
+  <div id="teacher-toggle-wrap">
+    <span class="mode-toggle" id="teacher-toggle">⚙ 교사 설정</span>
+  </div>
+  <div id="teacher-panel" class="teacher-panel" style="display:none;">
+    <h3>교사 설정 — 직접 입력 시 랜덤 문제 대신 이 값을 사용합니다</h3>
+    <div class="param-row">
+      <label>a (자전거 속도):
+        <select id="t-a"><option value="">랜덤</option><option>100</option><option>200</option><option>300</option><option>400</option><option>500</option></select>
+      </label>
+      <label>b (쉬는 시간):
+        <select id="t-b"><option value="">랜덤</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
+      </label>
+      <label>c (걷기 속도):
+        <select id="t-c"><option value="">랜덤</option><option>20</option><option>40</option><option>60</option><option>80</option><option>100</option></select>
+      </label>
+      <button id="apply-teacher" style="font-size:12px;padding:4px 10px;">적용</button>
+    </div>
+  </div>
+
+  <div id="quiz-area">
+    <div class="top-bar">
+      <span class="prob-label" id="prob-label">문제 1 / 5</span>
+      <div class="score-bar">
+        <span class="score-pill" id="total-score-disp">총점: 0점</span>
+        <span class="timer-pill" id="timer-disp">60초</span>
+      </div>
+    </div>
+    <div class="problem-box" id="problem-text"></div>
+    <canvas id="graph-canvas" width="660" height="400"></canvas>
+    <div class="btn-row">
+      <button class="hint-btn" id="hint-btn">💡 힌트 (-10점)</button>
+      <button class="danger" id="reset-btn">↺ 다시 그리기</button>
+      <button class="primary" id="submit-btn">제출하기</button>
+    </div>
+    <div id="feedback" style="display:none;" class="feedback-box"></div>
+    <div class="btn-row" id="next-row" style="display:none;">
+      <button class="primary" id="next-btn">다음 문제 →</button>
+    </div>
+  </div>
+
+  <div id="result-screen" class="result-screen" style="display:none;"></div>
+</div>
+
+<script>
+const PROBLEMS = 5;
+const TIMER_MAX = 60;
+
+let problems = [], current = 0, totalScore = 0;
+let timer = TIMER_MAX, timerInterval = null;
+let drawing = false;
+let rawPath = [];      // 실제 마우스/터치 포인트 (canvas 픽셀 좌표)
+let userPath = [];     // 논리 좌표 (t, d) — 다운샘플링 후 저장
+let hintUsed = false, submitted = false, scores = [];
+let teacherOverride = null;
+
+const canvas = document.getElementById('graph-canvas');
+const ctx = canvas.getContext('2d');
+const PAD = { left: 52, right: 20, top: 20, bottom: 48 };
+const W = canvas.width - PAD.left - PAD.right;
+const H = canvas.height - PAD.top - PAD.bottom;
+
+let curTMax = 1, curDMax = 1;
+
+function randItem(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function genProblem(ov) {
+  let a = (ov && ov.a) || randItem([100,200,300,400,500]);
+  let b = (ov && ov.b) || randItem([5,6,7,8,9,10]);
+  let c = (ov && ov.c) || randItem([20,40,60,80,100]);
+  if (c >= a) c = Math.max(20, a - 100 < 20 ? 20 : a - 100);
+  const t1 = Math.round(20 + Math.random() * 15);
+  const t2 = t1 + b;
+  const t3 = t2 + Math.round(10 + Math.random() * 15);
+  const d1 = a * t1;
+  const d3 = d1 + c * (t3 - t2);
+  return { a, b, c, t1, t2, t3, d1, d3 };
+}
+
+function genProblems() {
+  problems = [];
+  for (let i = 0; i < PROBLEMS; i++) problems.push(genProblem(teacherOverride));
+}
+
+function toCanvasX(t) { return PAD.left + (t / curTMax) * W; }
+function toCanvasY(d) { return PAD.top + H - (d / curDMax) * H; }
+function fromCanvasX(cx) { return Math.max(0, Math.min(curTMax, ((cx - PAD.left) / W) * curTMax)); }
+function fromCanvasY(cy) { return Math.max(0, Math.min(curDMax, ((PAD.top + H - cy) / H) * curDMax)); }
+
+function setupScale(p) {
+  curTMax = p.t3 + 5;
+  curDMax = Math.ceil((Math.max(p.d1, p.d3) + p.a * 3) / 500) * 500;
+}
+
+function drawGrid(p) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'white';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = '#e8e8e8';
+  ctx.lineWidth = 0.5;
+  const gridT = 5;
+  const gridD = curDMax / 10;
+  for (let t = 0; t <= curTMax; t += gridT) {
+    const x = toCanvasX(t);
+    ctx.beginPath(); ctx.moveTo(x, PAD.top); ctx.lineTo(x, PAD.top + H); ctx.stroke();
+  }
+  for (let d = 0; d <= curDMax; d += gridD) {
+    const y = toCanvasY(d);
+    ctx.beginPath(); ctx.moveTo(PAD.left, y); ctx.lineTo(PAD.left + W, y); ctx.stroke();
+  }
+
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(PAD.left, PAD.top); ctx.lineTo(PAD.left, PAD.top + H); ctx.lineTo(PAD.left + W, PAD.top + H); ctx.stroke();
+
+  ctx.fillStyle = '#555';
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'center';
+  for (let t = 0; t <= curTMax; t += gridT) {
+    ctx.fillText(t, toCanvasX(t), PAD.top + H + 16);
+  }
+  ctx.textAlign = 'right';
+  for (let d = 0; d <= curDMax; d += gridD) {
+    ctx.fillText(d >= 1000 ? (d/1000).toFixed(1)+'k' : d, PAD.left - 5, toCanvasY(d) + 4);
+  }
+
+  ctx.fillStyle = '#333';
+  ctx.font = '12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('시간 (분)', PAD.left + W / 2, canvas.height - 6);
+  ctx.save();
+  ctx.translate(14, PAD.top + H / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText('거리 (m)', 0, 0);
+  ctx.restore();
+
+  ctx.fillStyle = '#185FA5';
+  ctx.beginPath(); ctx.arc(toCanvasX(0), toCanvasY(0), 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#D85A30';
+  ctx.beginPath(); ctx.arc(toCanvasX(p.t3), toCanvasY(p.d3), 6, 0, Math.PI * 2); ctx.fill();
+
+  ctx.font = '11px sans-serif';
+  ctx.fillStyle = '#185FA5';
+  ctx.textAlign = 'left';
+  ctx.fillText('출발', toCanvasX(0) + 8, toCanvasY(0) + 4);
+  ctx.fillStyle = '#D85A30';
+  const lx = toCanvasX(p.t3), ly = toCanvasY(p.d3);
+  ctx.textAlign = lx > PAD.left + W - 100 ? 'right' : 'left';
+  ctx.fillText(`도착(${p.t3}분, ${p.d3}m)`, lx + (lx > PAD.left + W - 100 ? -8 : 8), ly - 8);
+}
+
+function drawUserPath() {
+  if (rawPath.length < 2) return;
+  ctx.save();
+  ctx.strokeStyle = '#185FA5';
+  ctx.lineWidth = 2.5;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(rawPath[0].cx, rawPath[0].cy);
+  for (let i = 1; i < rawPath.length; i++) {
+    ctx.lineTo(rawPath[i].cx, rawPath[i].cy);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawAnswerLine(p) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(30,140,80,0.75)';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([7, 4]);
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(toCanvasX(0), toCanvasY(0));
+  ctx.lineTo(toCanvasX(p.t1), toCanvasY(p.d1));
+  ctx.lineTo(toCanvasX(p.t2), toCanvasY(p.d1));
+  ctx.lineTo(toCanvasX(p.t3), toCanvasY(p.d3));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+function drawHint(p) {
+  ctx.save();
+  ctx.strokeStyle = '#EF9F27';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  const x = toCanvasX(p.t1);
+  ctx.beginPath(); ctx.moveTo(x, PAD.top); ctx.lineTo(x, PAD.top + H); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#854F0B';
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(`${p.t1}분 (멈춤 시작)`, x + 3, PAD.top + 14);
+  ctx.restore();
+}
+
+function redraw() {
+  const p = problems[current];
+  drawGrid(p);
+  if (hintUsed) drawHint(p);
+  drawUserPath();
+}
+
+function clampCanvas(cx, cy) {
+  return {
+    cx: Math.max(PAD.left, Math.min(PAD.left + W, cx)),
+    cy: Math.max(PAD.top, Math.min(PAD.top + H, cy))
+  };
+}
+
+function getCanvasPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  let px, py;
+  if (e.touches) {
+    px = (e.touches[0].clientX - rect.left) * scaleX;
+    py = (e.touches[0].clientY - rect.top) * scaleY;
+  } else {
+    px = (e.clientX - rect.left) * scaleX;
+    py = (e.clientY - rect.top) * scaleY;
+  }
+  return clampCanvas(px, py);
+}
+
+function startDraw(e) {
+  if (submitted) return;
+  e.preventDefault();
+  drawing = true;
+  rawPath = [];
+  userPath = [];
+  const { cx, cy } = getCanvasPos(e);
+  rawPath.push({ cx, cy });
+  redraw();
+}
+
+function moveDraw(e) {
+  if (!drawing || submitted) return;
+  e.preventDefault();
+  const { cx, cy } = getCanvasPos(e);
+  const last = rawPath[rawPath.length - 1];
+  const dx = cx - last.cx, dy = cy - last.cy;
+  // 오른쪽 또는 수평 방향으로만 진행 (x가 줄어들면 무시)
+  if (cx < last.cx - 2) return;
+  // 최소 거리 이상 움직였을 때만 추가 (너무 촘촘하면 스텝처럼 보임)
+  if (Math.sqrt(dx*dx + dy*dy) < 3) return;
+  rawPath.push({ cx, cy });
+  redraw();
+}
+
+function endDraw() { drawing = false; buildUserPath(); }
+
+// rawPath(픽셀) → userPath(논리 좌표) 변환 — 채점용
+function buildUserPath() {
+  userPath = rawPath.map(pt => ({
+    t: fromCanvasX(pt.cx),
+    d: fromCanvasY(pt.cy)
+  }));
+}
+
+canvas.addEventListener('mousedown', startDraw);
+canvas.addEventListener('mousemove', moveDraw);
+canvas.addEventListener('mouseup', endDraw);
+canvas.addEventListener('touchstart', startDraw, { passive: false });
+canvas.addEventListener('touchmove', moveDraw, { passive: false });
+canvas.addEventListener('touchend', endDraw);
+
+function sampleUserPath(tStart, tEnd) {
+  return userPath.filter(pt => pt.t >= tStart - 0.5 && pt.t <= tEnd + 0.5);
+}
+function avgD(pts) { return pts.length ? pts.reduce((s,p)=>s+p.d,0)/pts.length : null; }
+
+function scoreSegment(p) {
+  const tol = curDMax * 0.20;
+
+  const seg1 = sampleUserPath(0, p.t1);
+  const seg2 = sampleUserPath(p.t1, p.t2);
+  const seg3 = sampleUserPath(p.t2, p.t3);
+
+  let s1=0,s2=0,s3=0,msg1='',msg2='',msg3='';
+
+  if (seg1.length >= 2) {
+    const startD = seg1[0].d, endD = seg1[seg1.length-1].d;
+    const endOk = Math.abs(endD - p.d1) < tol;
+    const increasing = endD > startD;
+    if (endOk && increasing) { s1=7; msg1='✓ 자전거 구간 정확'; }
+    else if (increasing && Math.abs(endD-p.d1) < tol*2) { s1=4; msg1='△ 자전거 구간 근접'; }
+    else { s1=0; msg1='✗ 자전거 구간 오류'; }
+  } else { msg1='✗ 자전거 구간 미완성'; }
+
+  if (seg2.length >= 2) {
+    const dVals = seg2.map(pt=>pt.d);
+    const flat = (Math.max(...dVals)-Math.min(...dVals)) < tol;
+    const nearD1 = Math.abs(avgD(seg2)-p.d1) < tol;
+    if (flat && nearD1) { s2=6; msg2='✓ 정지 구간 정확'; }
+    else if (flat) { s2=3; msg2='△ 수평선이나 높이 오차'; }
+    else { s2=0; msg2='✗ 정지 구간 오류 (수평이어야 함)'; }
+  } else { msg2='✗ 정지 구간 미완성'; }
+
+  if (seg3.length >= 2) {
+    const startD = seg3[0].d, endD = seg3[seg3.length-1].d;
+    const endOk = Math.abs(endD-p.d3) < tol;
+    const increasing = endD > startD;
+    if (endOk && increasing) { s3=7; msg3='✓ 걷기 구간 정확'; }
+    else if (increasing && Math.abs(endD-p.d3) < tol*2) { s3=4; msg3='△ 걷기 구간 근접'; }
+    else { s3=0; msg3='✗ 걷기 구간 오류'; }
+  } else { msg3='✗ 걷기 구간 미완성'; }
+
+  return { s1, s2, s3, msg1, msg2, msg3, total: s1+s2+s3 };
+}
+
+function startTimer() {
+  clearInterval(timerInterval);
+  timer = TIMER_MAX;
+  updateTimerUI();
+  timerInterval = setInterval(() => {
+    timer--;
+    updateTimerUI();
+    if (timer <= 0) { clearInterval(timerInterval); if (!submitted) autoSubmit(); }
+  }, 1000);
+}
+
+function updateTimerUI() {
+  const el = document.getElementById('timer-disp');
+  el.textContent = timer + '초';
+  el.className = 'timer-pill' + (timer <= 15 ? ' urgent' : '');
+}
+
+function autoSubmit() { submitted = true; doSubmit(true); }
+
+function doSubmit(isAuto) {
+  clearInterval(timerInterval);
+  submitted = true;
+  buildUserPath();
+  const p = problems[current];
+  const result = scoreSegment(p);
+  const bonus = isAuto ? 0 : (result.total > 0 ? Math.round(timer * result.total / 20) : 0);
+  const gained = result.total + bonus;
+  totalScore += gained;
+  scores.push({ q:current+1, a:p.a, b:p.b, c:p.c, base:result.total, bonus, total:gained });
+  document.getElementById('total-score-disp').textContent = '총점: ' + totalScore + '점';
+
+  redraw();
+  drawAnswerLine(p);
+
+  const fb = document.getElementById('feedback');
+  fb.style.display = 'block';
+  const allOk = result.total >= 16;
+  fb.className = 'feedback-box ' + (allOk ? 'correct' : 'wrong');
+  fb.innerHTML = `<strong>${allOk ? '잘 그렸어요! 🎉' : '다시 확인해봐요'}</strong> — 기본 ${result.total}점 + 보너스 ${bonus}점 = <strong>${gained}점</strong>
+    <div class="seg-scores">
+      <span class="seg-pill ${result.s1>0?'seg-ok':'seg-no'}">${result.msg1}</span>
+      <span class="seg-pill ${result.s2>0?'seg-ok':'seg-no'}">${result.msg2}</span>
+      <span class="seg-pill ${result.s3>0?'seg-ok':'seg-no'}">${result.msg3}</span>
+    </div>
+    <div style="margin-top:6px;font-size:12px;color:var(--color-text-secondary);">초록 점선이 모범 그래프입니다</div>`;
+
+  document.getElementById('next-row').style.display = 'flex';
+  document.getElementById('submit-btn').disabled = true;
+  document.getElementById('hint-btn').disabled = true;
+}
+
+function loadProblem(idx) {
+  const p = problems[idx];
+  submitted = false; hintUsed = false; rawPath = []; userPath = [];
+  setupScale(p);
+  document.getElementById('prob-label').textContent = `문제 ${idx+1} / ${PROBLEMS}`;
+  document.getElementById('problem-text').innerHTML =
+    `동석이가 집에서 자전거를 타고 <strong>분속 ${p.a}m</strong>로 일정하게 가다가 멈춰서 <strong>${p.b}분</strong> 쉰 후, 자전거를 두고 <strong>분속 ${p.c}m</strong>로 천천히 걸어갔습니다. 시간에 따른 거리 변화를 그래프로 그리세요.`;
+  document.getElementById('feedback').style.display = 'none';
+  document.getElementById('next-row').style.display = 'none';
+  document.getElementById('submit-btn').disabled = false;
+  document.getElementById('hint-btn').disabled = false;
+  redraw();
+  startTimer();
+}
+
+document.getElementById('submit-btn').addEventListener('click', () => { if (!submitted) doSubmit(false); });
+document.getElementById('reset-btn').addEventListener('click', () => { if (!submitted) { rawPath=[]; userPath=[]; redraw(); } });
+document.getElementById('hint-btn').addEventListener('click', () => {
+  if (hintUsed || submitted) return;
+  hintUsed = true;
+  document.getElementById('hint-btn').disabled = true;
+  redraw();
+});
+document.getElementById('next-btn').addEventListener('click', () => {
+  current++;
+  if (current >= PROBLEMS) showResult(); else loadProblem(current);
+});
+document.getElementById('teacher-toggle').addEventListener('click', () => {
+  const panel = document.getElementById('teacher-panel');
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+});
+document.getElementById('apply-teacher').addEventListener('click', () => {
+  const a = parseInt(document.getElementById('t-a').value)||null;
+  const b = parseInt(document.getElementById('t-b').value)||null;
+  const c = parseInt(document.getElementById('t-c').value)||null;
+  teacherOverride = (a||b||c) ? {a,b,c} : null;
+  current=0; totalScore=0; scores=[];
+  genProblems();
+  document.getElementById('total-score-disp').textContent = '총점: 0점';
+  document.getElementById('teacher-panel').style.display = 'none';
+  loadProblem(0);
+});
+
+function showResult() {
+  clearInterval(timerInterval);
+  document.getElementById('quiz-area').style.display = 'none';
+  const rs = document.getElementById('result-screen');
+  rs.style.display = 'block';
+  const pct = Math.round(totalScore / (PROBLEMS*20) * 100);
+  const comment = pct>=90 ? '훌륭해요! 그래프를 완벽하게 이해하고 있어요 🏆' :
+                  pct>=70 ? '잘했어요! 조금만 더 연습하면 완벽할 거예요 👍' :
+                  pct>=50 ? '기본 개념을 다시 한번 복습해봐요 📖' : '선생님과 함께 다시 풀어봐요 💪';
+  rs.innerHTML = `
+    <h2>평가 완료!</h2>
+    <div class="big-score">${totalScore}점</div>
+    <p style="font-size:14px;color:var(--color-text-secondary);margin-bottom:12px;">${comment}</p>
+    <table class="result-table">
+      <thead><tr><th>문제</th><th>a</th><th>b</th><th>c</th><th>기본</th><th>보너스</th><th>합계</th></tr></thead>
+      <tbody>${scores.map(s=>`<tr><td>${s.q}</td><td>${s.a}</td><td>${s.b}분</td><td>${s.c}</td><td>${s.base}</td><td>+${s.bonus}</td><td><strong>${s.total}</strong></td></tr>`).join('')}</tbody>
+    </table>
+    <div class="btn-row" style="justify-content:center;margin-top:16px;">
+      <button class="primary" onclick="restartAll()">다시 시작</button>
+    </div>`;
+}
+
+function restartAll() {
+  current=0; totalScore=0; scores=[];
+  genProblems();
+  document.getElementById('quiz-area').style.display = 'block';
+  document.getElementById('result-screen').style.display = 'none';
+  document.getElementById('total-score-disp').textContent = '총점: 0점';
+  loadProblem(0);
+}
+
+genProblems();
+loadProblem(0);
+</script>
